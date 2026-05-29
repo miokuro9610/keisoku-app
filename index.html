@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>時間計測アプリ</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #f4f4f5;
+      color: #1a1a1a;
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 620px;
+      margin: 0 auto;
+      padding: 28px 16px;
+    }
+
+    /* ── Typography ── */
+    .app-title {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: #111;
+      margin-bottom: 24px;
+    }
+    .section-title {
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: #111;
+      margin-bottom: 18px;
+    }
+
+    /* ── Buttons ── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 7px 16px;
+      border: none;
+      border-radius: 7px;
+      cursor: pointer;
+      font-size: 0.875rem;
+      font-family: inherit;
+      font-weight: 600;
+      white-space: nowrap;
+      transition: filter 0.15s;
+      line-height: 1;
+    }
+    .btn:hover:not(:disabled) { filter: brightness(0.88); }
+    .btn:disabled { opacity: 0.38; cursor: default; }
+
+    .btn-start { background: #22c55e; color: #fff; min-width: 72px; }
+    .btn-start.measuring { background: #15803d; }
+    .btn-stop  { background: #ef4444; color: #fff; min-width: 60px; }
+    .btn-back  { background: #e5e7eb; color: #374151; margin-bottom: 22px; }
+
+    /* ── Project list ── */
+    .project-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .project-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: #fff;
+      border: 1.5px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 14px 16px;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .project-row.measuring {
+      background: #f0fdf4;
+      border-color: #86efac;
+    }
+
+    .project-name {
+      flex: 1;
+      font-size: 1rem;
+      font-weight: 500;
+      cursor: pointer;
+      border-radius: 4px;
+      padding: 2px 4px;
+    }
+    .project-name:hover { text-decoration: underline; }
+
+    .name-input {
+      flex: 1;
+      font-size: 1rem;
+      font-family: inherit;
+      padding: 4px 8px;
+      border: 2px solid #22c55e;
+      border-radius: 6px;
+      outline: none;
+    }
+
+    .elapsed {
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: #16a34a;
+      font-variant-numeric: tabular-nums;
+      font-family: ui-monospace, 'Cascadia Code', monospace;
+      min-width: 68px;
+      text-align: right;
+    }
+
+    /* ── Sessions table ── */
+    .table-wrapper {
+      overflow-x: auto;
+      margin-bottom: 12px;
+      border-radius: 9px;
+      border: 1.5px solid #e5e7eb;
+    }
+    .sessions-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.845rem;
+    }
+    .sessions-table th {
+      background: #f9fafb;
+      border-bottom: 1px solid #e5e7eb;
+      padding: 9px 12px;
+      text-align: left;
+      color: #6b7280;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .sessions-table td {
+      padding: 9px 12px;
+      border-bottom: 1px solid #f3f4f6;
+      white-space: nowrap;
+    }
+    .sessions-table tbody tr:last-child td { border-bottom: none; }
+    .sessions-table tbody tr:hover td { background: #f9fafb; }
+    .mono { font-family: ui-monospace, 'Cascadia Code', monospace; }
+
+    .no-sessions {
+      text-align: center;
+      color: #9ca3af;
+      padding: 36px 16px;
+      font-size: 0.9rem;
+    }
+
+    /* ── Total time card ── */
+    .totals-card {
+      background: #eff6ff;
+      border: 1.5px solid #bfdbfe;
+      border-radius: 10px;
+      padding: 14px 18px;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .totals-label { font-weight: 600; color: #1d4ed8; font-size: 0.9rem; }
+    .totals-value {
+      font-size: 1.1rem;
+      font-weight: 700;
+      font-family: ui-monospace, 'Cascadia Code', monospace;
+      color: #1e40af;
+    }
+
+    /* ── Rate / amount card ── */
+    .rate-card {
+      background: #fff;
+      border: 1.5px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 16px 18px;
+    }
+    .rate-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .rate-row label { flex: 1; font-size: 0.9rem; color: #555; }
+    .rate-input {
+      width: 130px;
+      padding: 7px 10px;
+      border: 1.5px solid #d1d5db;
+      border-radius: 7px;
+      font-size: 0.9rem;
+      font-family: inherit;
+      text-align: right;
+      transition: border-color 0.15s;
+    }
+    .rate-input:focus { outline: none; border-color: #22c55e; }
+    .rate-unit { font-size: 0.85rem; color: #888; white-space: nowrap; }
+
+    .divider { border: none; border-top: 1px solid #e5e7eb; margin: 0 0 14px; }
+
+    .amount-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .amount-label { font-weight: 600; color: #111; font-size: 0.95rem; }
+    .amount-value { font-size: 1.3rem; font-weight: 700; color: #16a34a; }
+
+    /* ── Mobile adjustments ── */
+    @media (max-width: 480px) {
+      .sessions-table { font-size: 0.78rem; }
+      .sessions-table th, .sessions-table td { padding: 7px 8px; }
+      .btn { padding: 7px 12px; font-size: 0.82rem; }
+      .elapsed { min-width: 60px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ════════════ LIST VIEW ════════════ -->
+<div id="view-list" class="container">
+  <h1 class="app-title">時間計測</h1>
+  <div class="project-list" id="project-list"></div>
+</div>
+
+<!-- ════════════ DETAIL VIEW ════════════ -->
+<div id="view-detail" class="container" style="display:none">
+  <button class="btn btn-back" id="btn-back">← 戻る</button>
+  <h2 class="section-title" id="detail-title"></h2>
+  <div id="sessions-area"></div>
+  <div class="rate-card">
+    <div class="rate-row">
+      <label for="rate-input">時間単価</label>
+      <input type="number" id="rate-input" class="rate-input" min="0" step="100" placeholder="0">
+      <span class="rate-unit">円 / h</span>
+    </div>
+    <hr class="divider">
+    <div class="amount-row">
+      <span class="amount-label">合計金額</span>
+      <span class="amount-value" id="total-amount">¥0</span>
+    </div>
+  </div>
+</div>
+
+<script>
+  'use strict';
+
+  /* ─────────────────────────────
+     STATE
+  ───────────────────────────── */
+  const STORAGE_KEY = 'timetracker_projects';
+  let projects = [];
+  let currentView = 'list';
+  let currentProjectId = null;
+
+  const DEFAULT_PROJECTS = [
+    { id: 'proj_a', name: 'プロジェクト A', hourlyRate: 0, currentStart: null, sessions: [] },
+    { id: 'proj_b', name: 'プロジェクト B', hourlyRate: 0, currentStart: null, sessions: [] },
+    { id: 'proj_c', name: 'プロジェクト C', hourlyRate: 0, currentStart: null, sessions: [] },
+    { id: 'proj_d', name: 'プロジェクト D', hourlyRate: 0, currentStart: null, sessions: [] },
+  ];
+
+  /* ─────────────────────────────
+     PERSISTENCE
+  ───────────────────────────── */
+  function loadData() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        projects = JSON.parse(raw);
+        projects.forEach(p => {
+          if (p.currentStart === undefined) p.currentStart = null;
+          if (!Array.isArray(p.sessions)) p.sessions = [];
+          if (!p.hourlyRate) p.hourlyRate = 0;
+        });
+      } else {
+        projects = DEFAULT_PROJECTS.map(p => ({ ...p, sessions: [] }));
+      }
+    } catch (_) {
+      projects = DEFAULT_PROJECTS.map(p => ({ ...p, sessions: [] }));
+    }
+  }
+
+  function saveData() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
+  }
+
+  /* ─────────────────────────────
+     FORMATTING
+  ───────────────────────────── */
+  function pad(n) { return String(n).padStart(2, '0'); }
+
+  function formatDateTime(iso) {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ` +
+           `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  }
+
+  function formatDuration(ms) {
+    if (!ms || ms < 0) ms = 0;
+    const s = Math.floor(ms / 1000);
+    return `${pad(Math.floor(s / 3600))}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`;
+  }
+
+  function calcTotalMs(sessions) {
+    return sessions.reduce((sum, s) => {
+      return sum + (s.start && s.end ? new Date(s.end) - new Date(s.start) : 0);
+    }, 0);
+  }
+
+  function getProject(id) {
+    return projects.find(p => p.id === id);
+  }
+
+  /* ─────────────────────────────
+     TIMER ACTIONS
+  ───────────────────────────── */
+  function startSession(id) {
+    const proj = getProject(id);
+    if (!proj || proj.currentStart) return;
+    proj.currentStart = new Date().toISOString();
+    saveData();
+    renderList();
+  }
+
+  function endSession(id) {
+    const proj = getProject(id);
+    if (!proj || !proj.currentStart) return;
+    proj.sessions.push({ start: proj.currentStart, end: new Date().toISOString() });
+    proj.currentStart = null;
+    saveData();
+    renderList();
+  }
+
+  /* ─────────────────────────────
+     VIEW: LIST
+  ───────────────────────────── */
+  function renderList() {
+    const container = document.getElementById('project-list');
+    container.innerHTML = '';
+
+    projects.forEach(proj => {
+      const isMeasuring = !!proj.currentStart;
+
+      const row = document.createElement('div');
+      row.className = 'project-row' + (isMeasuring ? ' measuring' : '');
+
+      /* Name: single-click → detail, double-click → inline edit */
+      const nameEl = document.createElement('span');
+      nameEl.className = 'project-name';
+      nameEl.textContent = proj.name;
+      nameEl.title = 'クリック: 詳細表示 / ダブルクリック: 名前を編集';
+
+      let clickTimer = null;
+      nameEl.addEventListener('click', () => {
+        if (clickTimer) return; // wait to see if dblclick follows
+        clickTimer = setTimeout(() => {
+          clickTimer = null;
+          switchToDetail(proj.id);
+        }, 260);
+      });
+      nameEl.addEventListener('dblclick', () => {
+        if (clickTimer) { clearTimeout(clickTimer); clickTimer = null; }
+        beginInlineEdit(proj, nameEl);
+      });
+
+      /* Live elapsed timer */
+      const elapsedEl = document.createElement('span');
+      elapsedEl.className = 'elapsed';
+      if (isMeasuring) {
+        elapsedEl.dataset.start = proj.currentStart;
+        elapsedEl.textContent = formatDuration(Date.now() - new Date(proj.currentStart));
+      }
+
+      /* Start button */
+      const startBtn = document.createElement('button');
+      startBtn.className = 'btn btn-start' + (isMeasuring ? ' measuring' : '');
+      startBtn.textContent = isMeasuring ? '計測中' : '開始';
+      startBtn.disabled = isMeasuring;
+      startBtn.addEventListener('click', () => startSession(proj.id));
+
+      /* Stop button */
+      const stopBtn = document.createElement('button');
+      stopBtn.className = 'btn btn-stop';
+      stopBtn.textContent = '終了';
+      stopBtn.disabled = !isMeasuring;
+      stopBtn.addEventListener('click', () => endSession(proj.id));
+
+      row.append(nameEl, elapsedEl, startBtn, stopBtn);
+      container.appendChild(row);
+    });
+  }
+
+  function beginInlineEdit(proj, nameEl) {
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'name-input';
+    input.value = proj.name;
+
+    const commit = () => {
+      const v = input.value.trim();
+      if (v) { proj.name = v; saveData(); }
+      renderList();
+    };
+
+    input.addEventListener('blur', commit);
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter')  { e.preventDefault(); commit(); }
+      else if (e.key === 'Escape') { renderList(); }
+    });
+
+    nameEl.replaceWith(input);
+    input.focus();
+    input.select();
+  }
+
+  /* ─────────────────────────────
+     VIEW: DETAIL
+  ───────────────────────────── */
+  function switchToDetail(id) {
+    currentProjectId = id;
+    document.getElementById('view-list').style.display = 'none';
+    document.getElementById('view-detail').style.display = 'block';
+    currentView = 'detail';
+    renderDetail();
+  }
+
+  function switchToList() {
+    currentProjectId = null;
+    document.getElementById('view-detail').style.display = 'none';
+    document.getElementById('view-list').style.display = 'block';
+    currentView = 'list';
+    renderList();
+  }
+
+  function renderDetail() {
+    const proj = getProject(currentProjectId);
+    if (!proj) return;
+
+    document.getElementById('detail-title').textContent = proj.name;
+    document.getElementById('rate-input').value = proj.hourlyRate || '';
+
+    renderSessionsArea(proj);
+    refreshAmount(proj);
+  }
+
+  function renderSessionsArea(proj) {
+    const area = document.getElementById('sessions-area');
+
+    if (!proj.sessions.length) {
+      area.innerHTML = '<div class="no-sessions">まだセッションがありません</div>';
+      return;
+    }
+
+    const ms = calcTotalMs(proj.sessions);
+
+    const rows = proj.sessions.map((s, i) => {
+      const dur = (s.start && s.end)
+        ? formatDuration(new Date(s.end) - new Date(s.start))
+        : '—';
+      return `<tr>
+        <td>${i + 1}</td>
+        <td class="mono">${formatDateTime(s.start)}</td>
+        <td class="mono">${formatDateTime(s.end)}</td>
+        <td class="mono">${dur}</td>
+      </tr>`;
+    }).join('');
+
+    area.innerHTML = `
+      <div class="table-wrapper">
+        <table class="sessions-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>開始日時</th>
+              <th>終了日時</th>
+              <th>所要時間</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+      <div class="totals-card">
+        <span class="totals-label">合計時間</span>
+        <span class="totals-value">${formatDuration(ms)}</span>
+      </div>`;
+  }
+
+  function refreshAmount(proj) {
+    const ms = calcTotalMs(proj.sessions);
+    const hours = ms / 3_600_000;
+    const amount = Math.floor(hours * (proj.hourlyRate || 0));
+    document.getElementById('total-amount').textContent = '¥' + amount.toLocaleString();
+  }
+
+  /* ─────────────────────────────
+     LIVE TICK (1 sec)
+  ───────────────────────────── */
+  setInterval(() => {
+    if (currentView !== 'list') return;
+    document.querySelectorAll('.elapsed[data-start]').forEach(el => {
+      el.textContent = formatDuration(Date.now() - new Date(el.dataset.start));
+    });
+  }, 1000);
+
+  /* ─────────────────────────────
+     EVENT WIRING
+  ───────────────────────────── */
+  document.getElementById('btn-back').addEventListener('click', switchToList);
+
+  document.getElementById('rate-input').addEventListener('input', () => {
+    const proj = getProject(currentProjectId);
+    if (!proj) return;
+    proj.hourlyRate = parseFloat(document.getElementById('rate-input').value) || 0;
+    saveData();
+    refreshAmount(proj);
+  });
+
+  /* ─────────────────────────────
+     INIT
+  ───────────────────────────── */
+  loadData();
+  renderList();
+</script>
+</body>
+</html>
