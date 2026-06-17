@@ -15,7 +15,7 @@
     }
 
     .container {
-      max-width: 620px;
+      max-width: 960px;
       margin: 0 auto;
       padding: 28px 16px;
     }
@@ -140,6 +140,22 @@
     .sessions-table tbody tr:hover td { background: #f9fafb; }
     .mono { font-family: ui-monospace, 'Cascadia Code', monospace; }
 
+    .session-memo {
+      font-size: 0.78rem;
+      color: #6b7280;
+      white-space: normal;
+      max-width: 180px;
+    }
+    .session-memo-empty { color: #d1d5db; }
+    .memo-input {
+      font-size: 0.8rem;
+      padding: 3px 7px;
+      border: 1.5px solid #f59e0b;
+      border-radius: 5px;
+      width: 160px;
+    }
+    .memo-input:focus { outline: none; border-color: #d97706; }
+
     .no-sessions {
       text-align: center;
       color: #9ca3af;
@@ -225,6 +241,7 @@
 
     /* ── Mobile adjustments ── */
     @media (max-width: 480px) {
+      .container { max-width: 100%; padding: 0 10px; }
       .sessions-table { font-size: 0.78rem; }
       .sessions-table th, .sessions-table td { padding: 7px 8px; }
       .btn { padding: 7px 12px; font-size: 0.82rem; }
@@ -476,11 +493,15 @@
       const dur = (s.start && s.end)
         ? formatDuration(new Date(s.end) - new Date(s.start))
         : '—';
+      const memoHtml = s.memo
+        ? `<span class="session-memo">${s.memo.replace(/</g,'&lt;')}</span>`
+        : `<span class="session-memo session-memo-empty">—</span>`;
       return `<tr data-session-index="${i}">
         <td>${i + 1}</td>
         <td class="mono">${formatDateTime(s.start)}</td>
         <td class="mono">${formatDateTime(s.end)}</td>
         <td class="mono">${dur}</td>
+        <td>${memoHtml}</td>
         <td style="display:flex;gap:5px;padding:6px 12px">
           <button class="btn btn-edit" onclick="beginEditSession(${i})">編集</button>
           <button class="btn btn-delete" onclick="deleteSession(${i})">削除</button>
@@ -497,6 +518,7 @@
               <th>開始日時</th>
               <th>終了日時</th>
               <th>所要時間</th>
+              <th>メモ</th>
               <th></th>
             </tr>
           </thead>
@@ -536,6 +558,7 @@
       <td><input class="edit-input" type="datetime-local" id="edit-start-${index}" step="1" value="${toLocalDatetimeValue(s.start)}"></td>
       <td><input class="edit-input" type="datetime-local" id="edit-end-${index}"   step="1" value="${toLocalDatetimeValue(s.end)}"></td>
       <td class="mono" id="edit-dur-${index}">—</td>
+      <td><input class="memo-input" type="text" id="edit-memo-${index}" placeholder="メモ" maxlength="100" value="${(s.memo||'').replace(/"/g,'&quot;')}"></td>
       <td style="display:flex;gap:5px;padding:6px 12px">
         <button class="btn btn-save"   onclick="commitEditSession(${index})">保存</button>
         <button class="btn btn-cancel" onclick="renderDetail()">取消</button>
@@ -562,7 +585,8 @@
     const ev = document.getElementById(`edit-end-${index}`).value;
     if (!sv || !ev) { alert('開始・終了日時を入力してください'); return; }
     if (new Date(ev) < new Date(sv)) { alert('終了日時は開始日時より後にしてください'); return; }
-    proj.sessions[index] = { start: new Date(sv).toISOString(), end: new Date(ev).toISOString() };
+    const memo = (document.getElementById(`edit-memo-${index}`)?.value || '').trim();
+    proj.sessions[index] = { start: new Date(sv).toISOString(), end: new Date(ev).toISOString(), memo };
     saveData();
     renderDetail();
   }
