@@ -79,6 +79,10 @@
       background: #f0fdf4;
       border-color: #86efac;
     }
+    .project-row.archived {
+      opacity: 0.55;
+      background: #fafafa;
+    }
 
     .project-name {
       flex: 1;
@@ -108,6 +112,85 @@
       font-family: ui-monospace, 'Cascadia Code', monospace;
       min-width: 68px;
       text-align: right;
+    }
+
+    /* ── Archive button (inline in row) ── */
+    .btn-archive {
+      background: transparent;
+      border: 1.5px solid #e5e7eb;
+      color: #9ca3af;
+      padding: 4px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.75rem;
+      font-family: inherit;
+      font-weight: 600;
+      white-space: nowrap;
+      transition: border-color 0.15s, color 0.15s, background 0.15s;
+      line-height: 1;
+    }
+    .btn-archive:hover { color: #6b7280; border-color: #d1d5db; background: #f3f4f6; }
+    .btn-unarchive {
+      background: transparent;
+      border: 1.5px solid #d1d5db;
+      color: #6b7280;
+      padding: 4px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.75rem;
+      font-family: inherit;
+      font-weight: 600;
+      white-space: nowrap;
+      transition: border-color 0.15s, color 0.15s, background 0.15s;
+      line-height: 1;
+    }
+    .btn-unarchive:hover { color: #374151; border-color: #9ca3af; background: #f9fafb; }
+
+    /* ── Add project button ── */
+    .btn-add-project {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      width: 100%;
+      padding: 12px;
+      border: 1.5px dashed #d1d5db;
+      border-radius: 10px;
+      background: transparent;
+      color: #9ca3af;
+      font-size: 0.9rem;
+      font-family: inherit;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.15s, color 0.15s, background 0.15s;
+      margin-top: 4px;
+    }
+    .btn-add-project:hover { border-color: #22c55e; color: #16a34a; background: #f0fdf4; }
+
+    /* ── Archive section ── */
+    .archive-section { margin-top: 20px; }
+    .archive-toggle {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      color: #6b7280;
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 6px 2px;
+      user-select: none;
+      border: none;
+      background: none;
+      font-family: inherit;
+    }
+    .archive-toggle:hover { color: #374151; }
+    .archive-toggle-icon { display: inline-block; transition: transform 0.2s; }
+    .archive-toggle-icon.open { transform: rotate(90deg); }
+    .archive-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 8px;
     }
 
     /* ── Sessions table ── */
@@ -239,9 +322,42 @@
     .btn-save   { background: #22c55e; color: #fff; padding: 4px 10px; font-size: 0.78rem; }
     .btn-cancel { background: #e5e7eb; color: #374151; padding: 4px 10px; font-size: 0.78rem; }
 
+    /* ── Detail: archive button area ── */
+    .detail-actions {
+      display: flex;
+      justify-content: flex-end;
+      margin-bottom: 16px;
+    }
+    .btn-detail-archive {
+      background: #f3f4f6;
+      color: #6b7280;
+      padding: 6px 14px;
+      border-radius: 7px;
+      border: none;
+      cursor: pointer;
+      font-size: 0.83rem;
+      font-family: inherit;
+      font-weight: 600;
+      transition: background 0.15s, color 0.15s;
+    }
+    .btn-detail-archive:hover { background: #e5e7eb; color: #374151; }
+    .btn-detail-unarchive {
+      background: #dcfce7;
+      color: #16a34a;
+      padding: 6px 14px;
+      border-radius: 7px;
+      border: none;
+      cursor: pointer;
+      font-size: 0.83rem;
+      font-family: inherit;
+      font-weight: 600;
+      transition: background 0.15s, color 0.15s;
+    }
+    .btn-detail-unarchive:hover { background: #bbf7d0; }
+
     /* ── Mobile adjustments ── */
     @media (max-width: 480px) {
-      .container { max-width: 100%; padding: 0 10px; }
+      .container { max-width: 100%; padding: 16px 10px; }
       .sessions-table { font-size: 0.78rem; }
       .sessions-table th, .sessions-table td { padding: 7px 8px; }
       .btn { padding: 7px 12px; font-size: 0.82rem; }
@@ -260,6 +376,9 @@
 <!-- ════════════ DETAIL VIEW ════════════ -->
 <div id="view-detail" class="container" style="display:none">
   <button class="btn btn-back" id="btn-back">← 戻る</button>
+  <div class="detail-actions">
+    <button class="btn-detail-archive" id="btn-detail-archive"></button>
+  </div>
   <h2 class="section-title" id="detail-title"></h2>
   <div id="sessions-area"></div>
   <div class="rate-card">
@@ -286,12 +405,13 @@
   let projects = [];
   let currentView = 'list';
   let currentProjectId = null;
+  let archiveExpanded = false;
 
   const DEFAULT_PROJECTS = [
-    { id: 'proj_a', name: 'プロジェクト A', hourlyRate: 0, currentStart: null, sessions: [] },
-    { id: 'proj_b', name: 'プロジェクト B', hourlyRate: 0, currentStart: null, sessions: [] },
-    { id: 'proj_c', name: 'プロジェクト C', hourlyRate: 0, currentStart: null, sessions: [] },
-    { id: 'proj_d', name: 'プロジェクト D', hourlyRate: 0, currentStart: null, sessions: [] },
+    { id: 'proj_a', name: 'プロジェクト A', hourlyRate: 0, currentStart: null, sessions: [], archived: false },
+    { id: 'proj_b', name: 'プロジェクト B', hourlyRate: 0, currentStart: null, sessions: [], archived: false },
+    { id: 'proj_c', name: 'プロジェクト C', hourlyRate: 0, currentStart: null, sessions: [], archived: false },
+    { id: 'proj_d', name: 'プロジェクト D', hourlyRate: 0, currentStart: null, sessions: [], archived: false },
   ];
 
   /* ─────────────────────────────
@@ -306,6 +426,7 @@
           if (p.currentStart === undefined) p.currentStart = null;
           if (!Array.isArray(p.sessions)) p.sessions = [];
           if (!p.hourlyRate) p.hourlyRate = 0;
+          if (p.archived === undefined) p.archived = false;
         });
       } else {
         projects = DEFAULT_PROJECTS.map(p => ({ ...p, sessions: [] }));
@@ -368,45 +489,76 @@
   }
 
   /* ─────────────────────────────
+     PROJECT ACTIONS
+  ───────────────────────────── */
+  function addProject() {
+    const id = 'proj_' + Date.now();
+    projects.push({ id, name: '新しいプロジェクト', hourlyRate: 0, currentStart: null, sessions: [], archived: false });
+    saveData();
+    renderList();
+    // 追加した行の名前をすぐ編集モードに
+    const rows = document.querySelectorAll('#project-list .project-row:not(.archived)');
+    const lastRow = rows[rows.length - 1];
+    if (lastRow) {
+      const nameEl = lastRow.querySelector('.project-name');
+      if (nameEl) beginInlineEdit(getProject(id), nameEl);
+    }
+  }
+
+  function archiveProject(id) {
+    const proj = getProject(id);
+    if (!proj) return;
+    if (proj.currentStart) { alert('計測中のプロジェクトはアーカイブできません'); return; }
+    proj.archived = true;
+    saveData();
+    renderList();
+  }
+
+  function unarchiveProject(id) {
+    const proj = getProject(id);
+    if (!proj) return;
+    proj.archived = false;
+    saveData();
+    renderList();
+  }
+
+  /* ─────────────────────────────
      VIEW: LIST
   ───────────────────────────── */
-  function renderList() {
-    const container = document.getElementById('project-list');
-    container.innerHTML = '';
+  function makeProjectRow(proj) {
+    const isMeasuring = !!proj.currentStart;
 
-    projects.forEach(proj => {
-      const isMeasuring = !!proj.currentStart;
+    const row = document.createElement('div');
+    row.className = 'project-row' + (isMeasuring ? ' measuring' : '') + (proj.archived ? ' archived' : '');
 
-      const row = document.createElement('div');
-      row.className = 'project-row' + (isMeasuring ? ' measuring' : '');
+    /* Name */
+    const nameEl = document.createElement('span');
+    nameEl.className = 'project-name';
+    nameEl.textContent = proj.name;
+    nameEl.title = 'クリック: 詳細表示 / ダブルクリック: 名前を編集';
 
-      /* Name: single-click → detail, double-click → inline edit */
-      const nameEl = document.createElement('span');
-      nameEl.className = 'project-name';
-      nameEl.textContent = proj.name;
-      nameEl.title = 'クリック: 詳細表示 / ダブルクリック: 名前を編集';
+    let clickTimer = null;
+    nameEl.addEventListener('click', () => {
+      if (clickTimer) return;
+      clickTimer = setTimeout(() => {
+        clickTimer = null;
+        switchToDetail(proj.id);
+      }, 260);
+    });
+    nameEl.addEventListener('dblclick', () => {
+      if (clickTimer) { clearTimeout(clickTimer); clickTimer = null; }
+      beginInlineEdit(proj, nameEl);
+    });
 
-      let clickTimer = null;
-      nameEl.addEventListener('click', () => {
-        if (clickTimer) return; // wait to see if dblclick follows
-        clickTimer = setTimeout(() => {
-          clickTimer = null;
-          switchToDetail(proj.id);
-        }, 260);
-      });
-      nameEl.addEventListener('dblclick', () => {
-        if (clickTimer) { clearTimeout(clickTimer); clickTimer = null; }
-        beginInlineEdit(proj, nameEl);
-      });
+    /* Live elapsed timer */
+    const elapsedEl = document.createElement('span');
+    elapsedEl.className = 'elapsed';
+    if (isMeasuring) {
+      elapsedEl.dataset.start = proj.currentStart;
+      elapsedEl.textContent = formatDuration(Date.now() - new Date(proj.currentStart));
+    }
 
-      /* Live elapsed timer */
-      const elapsedEl = document.createElement('span');
-      elapsedEl.className = 'elapsed';
-      if (isMeasuring) {
-        elapsedEl.dataset.start = proj.currentStart;
-        elapsedEl.textContent = formatDuration(Date.now() - new Date(proj.currentStart));
-      }
-
+    if (!proj.archived) {
       /* Start button */
       const startBtn = document.createElement('button');
       startBtn.className = 'btn btn-start' + (isMeasuring ? ' measuring' : '');
@@ -421,9 +573,66 @@
       stopBtn.disabled = !isMeasuring;
       stopBtn.addEventListener('click', () => endSession(proj.id));
 
-      row.append(nameEl, elapsedEl, startBtn, stopBtn);
-      container.appendChild(row);
-    });
+      /* Archive button */
+      const archBtn = document.createElement('button');
+      archBtn.className = 'btn-archive';
+      archBtn.textContent = 'アーカイブ';
+      archBtn.addEventListener('click', () => archiveProject(proj.id));
+
+      row.append(nameEl, elapsedEl, startBtn, stopBtn, archBtn);
+    } else {
+      /* Unarchive button */
+      const unarchBtn = document.createElement('button');
+      unarchBtn.className = 'btn-unarchive';
+      unarchBtn.textContent = '再開';
+      unarchBtn.addEventListener('click', () => unarchiveProject(proj.id));
+
+      row.append(nameEl, unarchBtn);
+    }
+
+    return row;
+  }
+
+  function renderList() {
+    const container = document.getElementById('project-list');
+    container.innerHTML = '';
+
+    const active   = projects.filter(p => !p.archived);
+    const archived = projects.filter(p =>  p.archived);
+
+    /* Active projects */
+    active.forEach(proj => container.appendChild(makeProjectRow(proj)));
+
+    /* Add project button */
+    const addBtn = document.createElement('button');
+    addBtn.className = 'btn-add-project';
+    addBtn.innerHTML = '<span style="font-size:1.1em;line-height:1">+</span> プロジェクトを追加';
+    addBtn.addEventListener('click', addProject);
+    container.appendChild(addBtn);
+
+    /* Archived section */
+    if (archived.length) {
+      const section = document.createElement('div');
+      section.className = 'archive-section';
+
+      const toggle = document.createElement('button');
+      toggle.className = 'archive-toggle';
+      toggle.innerHTML = `<span class="archive-toggle-icon${archiveExpanded ? ' open' : ''}">▶</span>アーカイブ済み (${archived.length})`;
+      toggle.addEventListener('click', () => {
+        archiveExpanded = !archiveExpanded;
+        renderList();
+      });
+      section.appendChild(toggle);
+
+      if (archiveExpanded) {
+        const list = document.createElement('div');
+        list.className = 'archive-list';
+        archived.forEach(proj => list.appendChild(makeProjectRow(proj)));
+        section.appendChild(list);
+      }
+
+      container.appendChild(section);
+    }
   }
 
   function beginInlineEdit(proj, nameEl) {
@@ -474,6 +683,21 @@
 
     document.getElementById('detail-title').textContent = proj.name;
     document.getElementById('rate-input').value = proj.hourlyRate || '';
+
+    const archBtn = document.getElementById('btn-detail-archive');
+    if (proj.archived) {
+      archBtn.textContent = '再開する';
+      archBtn.className = 'btn-detail-unarchive';
+      archBtn.onclick = () => { unarchiveProject(proj.id); renderDetail(); };
+    } else {
+      archBtn.textContent = 'アーカイブ';
+      archBtn.className = 'btn-detail-archive';
+      archBtn.onclick = () => {
+        if (proj.currentStart) { alert('計測中のプロジェクトはアーカイブできません'); return; }
+        archiveProject(proj.id);
+        renderDetail();
+      };
+    }
 
     renderSessionsArea(proj);
     refreshAmount(proj);
